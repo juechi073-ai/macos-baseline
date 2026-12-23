@@ -2,7 +2,7 @@
 # 在 macOS 上一键采集 Chrome for Testing 152.0.7977.83 的真实指纹基线。
 # 用法：把整段命令粘进 Terminal（或保存后 bash run_mac.sh）
 set -euo pipefail
-RAW="https://raw.githubusercontent.com/juechi073-ai/macos-baseline/mac-probe-files/tools/macos_baseline"
+RAW="https://cdn.jsdelivr.net/gh/juechi073-ai/macos-baseline@mac-probe-files/tools/macos_baseline"
 ARCH="$(uname -m)"
 if [ "$ARCH" = "arm64" ]; then PKG="mac-arm64"; else PKG="mac-x64"; fi
 OSVER="$(sw_vers -productVersion 2>/dev/null || echo unknown)"
