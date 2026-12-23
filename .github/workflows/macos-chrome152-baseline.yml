@@ -1,0 +1,89 @@
+name: macos-chrome152-fingerprint-baseline
+
+on:
+  push:
+    branches:
+      - fp-macos-baseline
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download Chrome for Testing 152.0.7977.83 (macOS)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCH="$(uname -m)"
+          echo "runner arch: $ARCH"
+          if [ "$ARCH" = "arm64" ]; then
+            PKG="mac-arm64"
+          else
+            PKG="mac-x64"
+          fi
+          echo "chrome package: $PKG"
+          URL="https://storage.googleapis.com/chrome-for-testing-public/152.0.7977.83/${PKG}/chrome-${PKG}.zip"
+          mkdir -p /tmp/cft
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/cft/chrome.zip "$URL"
+          unzip -q -o /tmp/cft/chrome.zip -d /tmp/cft
+          CHROME="/tmp/cft/chrome-${PKG}/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+          test -x "$CHROME"
+          echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+          echo "RUNNER_ARCH=$ARCH" >> "$GITHUB_ENV"
+          "$CHROME" --version
+
+      - name: Run real-Chrome fingerprint probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
+          node tools/macos_baseline/capture.mjs \
+            --chrome "$CHROME_BIN" \
+            --probe tools/macos_baseline/probe.html \
+            --out baseline/macos-chrome152-probe.json \
+            --window-size 1512,982 \
+            --user-agent "$UA"
+          python3 - <<'PY'
+          import json, platform, subprocess
+          p = "baseline/macos-chrome152-probe.json"
+          d = json.load(open(p, encoding="utf-8"))
+          d["meta"]["uname_machine"] = subprocess.check_output(["uname", "-m"], text=True).strip()
+          d["meta"]["sw_vers"] = subprocess.check_output(["sw_vers"], text=True).strip()
+          d["meta"]["python_platform"] = platform.platform()
+          json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          print("arch:", d["meta"]["uname_machine"])
+          print("browser:", d["meta"]["browser"])
+          print("ua:", d["probe"].get("ua"))
+          print("webgl:", d["probe"].get("webgl", {}).get("unmaskedRenderer") if isinstance(d["probe"].get("webgl"), dict) else d["probe"].get("webgl"))
+          PY
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-chrome152-baseline
+          path: baseline/macos-chrome152-probe.json
+
+      - name: Push result to a result branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add baseline/macos-chrome152-probe.json
+          if git diff --cached --quiet; then
+            echo "baseline unchanged"
+          else
+            git commit -m "chore: capture macOS Chrome 152 fingerprint baseline"
+          fi
+          git push origin HEAD:fp-macos-baseline-result --force

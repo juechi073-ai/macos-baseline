@@ -1,0 +1,264 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>macos-fingerprint-probe</title></head>
+<body>
+<pre id="out">BEGIN_B64</pre>
+<script>
+window.__runProbe = async function () {
+  const out = {};
+  const safe = async (name, fn, fallback = null) => {
+    try { out[name] = await fn(); } catch (e) { out[name] = fallback; out[name + "_error"] = String(e && e.message || e); }
+  };
+  const fnv = (s) => {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(16).padStart(8, "0");
+  };
+
+  out.ua = navigator.userAgent;
+  out.appVersion = navigator.appVersion;
+  out.appName = navigator.appName;
+  out.appCodeName = navigator.appCodeName;
+  out.product = navigator.product;
+  out.productSub = navigator.productSub;
+  out.vendor = navigator.vendor;
+  out.vendorSub = navigator.vendorSub;
+  out.platform = navigator.platform;
+  out.language = navigator.language;
+  out.languages = Array.from(navigator.languages || []);
+  out.hardwareConcurrency = navigator.hardwareConcurrency;
+  out.deviceMemory = navigator.deviceMemory;
+  out.maxTouchPoints = navigator.maxTouchPoints;
+  out.webdriver = navigator.webdriver;
+  out.doNotTrack = navigator.doNotTrack;
+  out.cookieEnabled = navigator.cookieEnabled;
+  out.onLine = navigator.onLine;
+  out.pdfViewerEnabled = navigator.pdfViewerEnabled;
+  out.connection = navigator.connection ? {
+    effectiveType: navigator.connection.effectiveType,
+    rtt: navigator.connection.rtt,
+    downlink: navigator.connection.downlink,
+    saveData: navigator.connection.saveData
+  } : null;
+
+  out.plugins = Array.from(navigator.plugins || []).map(p => ({
+    name: p.name, filename: p.filename, description: p.description, length: p.length
+  }));
+  out.plugins_length = navigator.plugins ? navigator.plugins.length : null;
+  out.mimeTypes = Array.from(navigator.mimeTypes || []).map(m => ({
+    type: m.type, suffixes: m.suffixes, description: m.description
+  }));
+  out.mimeTypes_length = navigator.mimeTypes ? navigator.mimeTypes.length : null;
+
+  out.screen = {
+    width: screen.width, height: screen.height,
+    availWidth: screen.availWidth, availHeight: screen.availHeight,
+    colorDepth: screen.colorDepth, pixelDepth: screen.pixelDepth,
+    orientation: screen.orientation ? { type: screen.orientation.type, angle: screen.orientation.angle } : null,
+    isExtended: screen.isExtended
+  };
+  out.window = {
+    innerWidth, innerHeight, outerWidth, outerHeight,
+    devicePixelRatio, scrollX, scrollY, screenX, screenY,
+    visualViewport: window.visualViewport ? {
+      width: visualViewport.width, height: visualViewport.height, scale: visualViewport.scale
+    } : null
+  };
+  out.isSecureContext = window.isSecureContext;
+  out.crossOriginIsolated = window.crossOriginIsolated;
+  out.origin = location.origin;
+  out.href = location.href;
+
+  await safe("userAgentData", async () => {
+    const uad = navigator.userAgentData;
+    if (!uad) return null;
+    const hints = ["architecture", "bitness", "brands", "formFactors", "fullVersionList", "model", "platform", "platformVersion", "uaFullVersion", "wow64"];
+    const high = await uad.getHighEntropyValues(hints);
+    return {
+      brands: uad.brands, mobile: uad.mobile, platform: uad.platform,
+      highEntropy: high,
+      toJSON: typeof uad.toJSON === "function" ? uad.toJSON() : null
+    };
+  });
+
+  await safe("intl", async () => {
+    const dtf = new Intl.DateTimeFormat();
+    const r = dtf.resolvedOptions();
+    const longName = new Intl.DateTimeFormat(undefined, { timeZoneName: "long" }).formatToParts(new Date()).find(p => p.type === "timeZoneName");
+    const nf = new Intl.NumberFormat().resolvedOptions();
+    return {
+      resolved: r,
+      longTimeZoneName: longName ? longName.value : null,
+      numberFormat: nf,
+      dateToString: new Date().toString(),
+      dateToTimeString: new Date().toTimeString(),
+      dateToDateString: new Date().toDateString(),
+      timezoneOffset: new Date().getTimezoneOffset(),
+      toStringLocale: new Date().toLocaleString()
+    };
+  });
+
+  await safe("performance", async () => ({
+    timeOrigin: performance.timeOrigin,
+    now: performance.now(),
+    memory: performance.memory ? {
+      jsHeapSizeLimit: performance.memory.jsHeapSizeLimit,
+      totalJSHeapSize: performance.memory.totalJSHeapSize,
+      usedJSHeapSize: performance.memory.usedJSHeapSize
+    } : null,
+    navigation: performance.getEntriesByType("navigation").map(e => ({
+      type: e.type, redirectCount: e.redirectCount,
+      domContentLoadedEventEnd: e.domContentLoadedEventEnd,
+      loadEventEnd: e.loadEventEnd
+    }))
+  }));
+
+  await safe("canvas", async () => {
+    const c = document.createElement("canvas");
+    c.width = 300; c.height = 150;
+    const ctx = c.getContext("2d");
+    ctx.textBaseline = "top";
+    ctx.font = "14px Arial";
+    ctx.fillStyle = "#f60";
+    ctx.fillRect(10, 10, 100, 40);
+    ctx.fillStyle = "#069";
+    ctx.fillText("Cwm fjordbank glyphs vext quiz 😃", 12, 60);
+    const dataUrl = c.toDataURL("image/png");
+    const m1 = ctx.measureText("mmmmmmmmmmlli");
+    ctx.font = "14px monospace";
+    const m2 = ctx.measureText("mmmmmmmmmmlli");
+    ctx.font = "bold 16px Arial";
+    const m3 = ctx.measureText("Cwm fjordbank glyphs vext quiz");
+    const img = ctx.getImageData(0, 0, 20, 20);
+    return {
+      width: c.width, height: c.height,
+      dataUrlLength: dataUrl.length,
+      dataUrlPrefix: dataUrl.slice(0, 64),
+      dataUrlHash: fnv(dataUrl),
+      measure: { arial: m1.width, mono: m2.width, bold16: m3.width },
+      imageData: { width: img.width, height: img.height, length: img.data.length, first16: Array.from(img.data.slice(0, 16)) }
+    };
+  });
+
+  await safe("webgl", async () => {
+    const c = document.createElement("canvas");
+    const gl2 = c.getContext("webgl2");
+    const gl = gl2 || c.getContext("webgl") || c.getContext("experimental-webgl");
+    if (!gl) return null;
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const params = {};
+    const names = ["VENDOR", "RENDERER", "VERSION", "SHADING_LANGUAGE_VERSION", "MAX_TEXTURE_SIZE", "MAX_CUBE_MAP_TEXTURE_SIZE", "MAX_RENDERBUFFER_SIZE", "MAX_VIEWPORT_DIMS", "MAX_VERTEX_ATTRIBS", "MAX_TEXTURE_IMAGE_UNITS", "MAX_VERTEX_TEXTURE_IMAGE_UNITS", "MAX_COMBINED_TEXTURE_IMAGE_UNITS", "ALIASED_LINE_WIDTH_RANGE", "ALIASED_POINT_SIZE_RANGE"];
+    for (const n of names) {
+      try {
+        const v = gl.getParameter(gl[n]);
+        params[n] = (v && typeof v === "object" && "length" in v) ? Array.from(v) : v;
+      } catch (e) { params[n] = "ERR:" + e.message; }
+    }
+    return {
+      isWebGL2: !!gl2,
+      maskedVendor: gl.getParameter(gl.VENDOR),
+      maskedRenderer: gl.getParameter(gl.RENDERER),
+      version: gl.getParameter(gl.VERSION),
+      shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+      unmaskedVendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : null,
+      unmaskedRenderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null,
+      extensions: gl.getSupportedExtensions(),
+      params
+    };
+  });
+
+  await safe("navigatorApis", async () => {
+    const res = {};
+    if (navigator.permissions) {
+      try { res.geolocation = (await navigator.permissions.query({ name: "geolocation" })).state; } catch (e) { res.geolocation_error = String(e); }
+      try { res.notifications = (await navigator.permissions.query({ name: "notifications" })).state; } catch (e) { res.notifications_error = String(e); }
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      try {
+        res.devices = (await navigator.mediaDevices.enumerateDevices()).map(d => ({
+          kind: d.kind, label: d.label, deviceId: d.deviceId, groupId: d.groupId
+        }));
+      } catch (e) { res.devices_error = String(e); }
+    }
+    if (navigator.getBattery) {
+      try {
+        const b = await navigator.getBattery();
+        res.battery = { charging: b.charging, chargingTime: b.chargingTime, dischargingTime: b.dischargingTime, level: b.level };
+      } catch (e) { res.battery_error = String(e); }
+    }
+    if (navigator.storage && navigator.storage.estimate) {
+      try { res.storage = await navigator.storage.estimate(); } catch (e) { res.storage_error = String(e); }
+    }
+    return res;
+  });
+
+  await safe("media", async () => {
+    const v = document.createElement("video");
+    const a = document.createElement("audio");
+    const types = [
+      'video/mp4; codecs="avc1.42E01E"',
+      'video/mp4; codecs="hvc1.1.6.L93.B0"',
+      'video/webm; codecs="vp8"',
+      'video/webm; codecs="vp9"',
+      'video/mp4; codecs="av01.0.05M.08"',
+      'audio/mp4; codecs="mp4a.40.2"',
+      'audio/mpeg',
+      'audio/ogg; codecs="opus"',
+      'audio/webm; codecs="opus"'
+    ];
+    const support = {};
+    for (const t of types) support[t] = { video: v.canPlayType(t), audio: a.canPlayType(t) };
+    const ac = window.AudioContext || window.webkitAudioContext;
+    let audioInfo = null;
+    if (ac) {
+      try {
+        const ctx = new ac();
+        audioInfo = {
+          sampleRate: ctx.sampleRate,
+          state: ctx.state,
+          baseLatency: ctx.baseLatency,
+          outputLatency: ctx.outputLatency,
+          maxChannelCount: ctx.destination.maxChannelCount,
+          channelCount: ctx.destination.channelCount
+        };
+        await ctx.close();
+      } catch (e) { audioInfo = { error: String(e) }; }
+    }
+    return { support, audio: audioInfo };
+  });
+
+  await safe("fonts", async () => {
+    const fonts = ["Arial", "Helvetica", "Helvetica Neue", "Times New Roman", "Courier New", "Menlo", "Monaco", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Songti SC", "STHeiti", "Apple Color Emoji"];
+    const check = {};
+    for (const f of fonts) check[f] = document.fonts ? document.fonts.check(`14px "${f}"`) : null;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const widths = {};
+    for (const f of fonts) {
+      ctx.font = `14px "${f}", monospace`;
+      widths[f] = ctx.measureText("mmmmmmmmmmlli").width;
+    }
+    return { check, widths };
+  });
+
+  await safe("misc", async () => {
+    const res = {};
+    if (navigator.gpu) {
+      try { const a = await navigator.gpu.requestAdapter(); res.webgpu = !!a; } catch (e) { res.webgpu_error = String(e); }
+    }
+    if (window.speechSynthesis) {
+      try { res.voices = speechSynthesis.getVoices().map(v => ({ name: v.name, lang: v.lang, localService: v.localService })); } catch (e) { res.voices_error = String(e); }
+    }
+    res.chrome = typeof window.chrome === "object" ? Object.keys(window.chrome || {}) : null;
+    res.requestIdleCallback = typeof window.requestIdleCallback;
+    res.matchMediaHover = window.matchMedia ? window.matchMedia("(hover: hover)").matches : null;
+    res.matchMediaPointer = window.matchMedia ? window.matchMedia("(pointer: fine)").matches : null;
+    res.colorSchemeDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : null;
+    return res;
+  });
+
+  return out;
+};
+</script>
+</body>
+</html>
