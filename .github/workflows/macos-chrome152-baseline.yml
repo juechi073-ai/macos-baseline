@@ -10,6 +10,10 @@ permissions:
   contents: write
 
 jobs:
+  probe-runner:
+    runs-on: ubuntu-latest
+    steps:
+      - run: uname -a
   capture:
     runs-on: macos-14
     steps:
